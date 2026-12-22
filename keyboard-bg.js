@@ -117,7 +117,9 @@
   }));
 
   function getKbScale() {
-    if (width <= 520) return 0.92;
+    const isPortrait = height > width * 1.15;
+    if (width <= 420) return isPortrait ? 0.58 : 0.78;
+    if (width <= 640) return isPortrait ? 0.72 : 0.96;
     if (width <= 820) return 1.25;
     if (width <= 1200) return 1.6;
     return KB_BASE_SCALE;
@@ -125,21 +127,28 @@
 
   function syncCanvasBlur() {
     const isCompact = width <= 640;
-    canvas.style.filter = isCompact ? 'blur(1.2px)' : 'blur(2px)';
-    canvas.style.transform = isCompact ? 'scale(1.015)' : 'scale(1.02)';
+    canvas.style.filter = isCompact ? 'blur(1px)' : 'blur(2px)';
+    canvas.style.transform = isCompact ? 'scale(1.01)' : 'scale(1.02)';
   }
 
   function resize() {
+    const vv = window.visualViewport;
+    width = Math.round(vv ? vv.width : window.innerWidth);
+    height = Math.round(vv ? vv.height : window.innerHeight);
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = window.innerWidth;
-    height = window.innerHeight;
-    canvas.width = Math.floor(width * dpr);
-    canvas.height = Math.floor(height * dpr);
+    canvas.width = Math.max(1, Math.floor(width * dpr));
+    canvas.height = Math.max(1, Math.floor(height * dpr));
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     syncCanvasBlur();
   }
 
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', resize);
+  }
   window.addEventListener('mousemove', (e) => {
     mouse.x = e.clientX;
     mouse.y = e.clientY;
@@ -177,14 +186,14 @@
   function drawSteamCup(t) {
     const isCompact = width <= 640;
     const cupX = isCompact
-      ? width * 0.84
+      ? Math.min(width - 44, width * 0.86)
       : width - Math.min(width * 0.14, 175);
     const cupY = isCompact
-      ? Math.max(96, height * 0.16)
+      ? Math.max(76, Math.min(height * 0.13, 130))
       : Math.max(110, Math.min(height * 0.28, height - Math.min(height * 0.7, 800)));
 
     const rOuter = isCompact
-      ? Math.max(38, Math.min(width, height) * 0.085)
+      ? Math.max(30, Math.min(width * 0.095, 48))
       : Math.max(64, Math.min(width, height) * 0.115);
     const rInner = rOuter * 0.78;
 
@@ -361,7 +370,7 @@
     ctx.fillRect(0, 0, width, height);
 
     const centerX = width * 0.5;
-    const centerY = height * 0.52;
+    const centerY = width <= 640 ? height * 0.45 : height * 0.52;
 
     const bgGlow = ctx.createRadialGradient(
       centerX,
