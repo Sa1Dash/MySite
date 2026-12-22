@@ -102,8 +102,8 @@
 
   const TOTAL_UNITS = 16;
   const GAP = 7;
-  const KB_SCALE = 2.0; // Увеличение клавиатуры в 2 раза
-  const KB_ANGLE = (20 * Math.PI) / 180; // Диагональный разворот
+  const KB_BASE_SCALE = 2.0;
+  const KB_ANGLE = (20 * Math.PI) / 180;
 
   let width = 0;
   let height = 0;
@@ -116,6 +116,19 @@
     offset: i / 44,
   }));
 
+  function getKbScale() {
+    if (width <= 520) return 0.92;
+    if (width <= 820) return 1.25;
+    if (width <= 1200) return 1.6;
+    return KB_BASE_SCALE;
+  }
+
+  function syncCanvasBlur() {
+    const isCompact = width <= 640;
+    canvas.style.filter = isCompact ? 'blur(1.2px)' : 'blur(2px)';
+    canvas.style.transform = isCompact ? 'scale(1.015)' : 'scale(1.02)';
+  }
+
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     width = window.innerWidth;
@@ -123,6 +136,7 @@
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    syncCanvasBlur();
   }
 
   window.addEventListener('resize', resize);
@@ -148,23 +162,30 @@
     return `hsla(${hue}, 88%, 58%, ${alpha})`;
   }
 
-  // Переводим экранные координаты курсора в локальные координаты повёрнутой клавиатуры
-  function getLocalMouse(cx, cy) {
+  function getLocalMouse(cx, cy, kbScale) {
     if (mouse.x < -1000) return { x: -9999, y: -9999 };
     const dx = mouse.x - cx;
     const dy = mouse.y - cy;
     const cos = Math.cos(-KB_ANGLE);
     const sin = Math.sin(-KB_ANGLE);
     return {
-      x: cx + (dx * cos - dy * sin) / KB_SCALE,
-      y: cy + (dx * sin + dy * cos) / KB_SCALE,
+      x: cx + (dx * cos - dy * sin) / kbScale,
+      y: cy + (dx * sin + dy * cos) / kbScale,
     };
   }
 
   function drawSteamCup(t) {
-    const cupX = width - Math.min(width * 0.14, 175);
-    const cupY = height - Math.min(height * 0.7, 800);
-    const rOuter = Math.max(64, Math.min(width, height) * 0.115);
+    const isCompact = width <= 640;
+    const cupX = isCompact
+      ? width * 0.84
+      : width - Math.min(width * 0.14, 175);
+    const cupY = isCompact
+      ? Math.max(96, height * 0.16)
+      : Math.max(110, Math.min(height * 0.28, height - Math.min(height * 0.7, 800)));
+
+    const rOuter = isCompact
+      ? Math.max(38, Math.min(width, height) * 0.085)
+      : Math.max(64, Math.min(width, height) * 0.115);
     const rInner = rOuter * 0.78;
 
     ctx.save();
@@ -237,7 +258,9 @@
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    steamParticles.forEach((p, idx) => {
+    const particleCount = isCompact ? 24 : steamParticles.length;
+    for (let idx = 0; idx < particleCount; idx++) {
+      const p = steamParticles[idx];
       const goldenAngle = idx * 2.3999632;
       const startNormR = Math.sqrt(((idx % 11) + 0.5) / 11) * 0.74;
       const startX = Math.cos(goldenAngle) * rInner * startNormR * 1.06;
@@ -257,9 +280,9 @@
       const puffProfile = Math.pow(Math.sin(cycle * Math.PI), 0.72);
       const baseR = (11 + cycle * 32) * (rOuter / 64);
 
-      const outerAlpha = puffProfile * 0.13;
-      const coreAlpha = puffProfile * 0.2;
-      if (outerAlpha <= 0.008) return;
+      const outerAlpha = puffProfile * (isCompact ? 0.1 : 0.13);
+      const coreAlpha = puffProfile * (isCompact ? 0.16 : 0.2);
+      if (outerAlpha <= 0.008) continue;
 
       const puffGrad = ctx.createRadialGradient(
         px - baseR * 0.2,
@@ -293,9 +316,9 @@
       ctx.beginPath();
       ctx.arc(px - baseR * 0.15, py - baseR * 0.15, baseR * 0.75, 0, Math.PI * 2);
       ctx.fill();
-    });
+    }
 
-    const ribbonAngles = [-2.35, -1.57, -0.78, -2.85, -0.25];
+    const ribbonAngles = isCompact ? [-2.1, -1.57, -0.85] : [-2.35, -1.57, -0.78, -2.85, -0.25];
     for (let s = 0; s < ribbonAngles.length; s++) {
       const ang = ribbonAngles[s];
       const rad = rInner * (0.35 + (s % 2) * 0.25);
@@ -364,12 +387,13 @@
     const kbX = centerX - kbW * 0.5;
     const kbY = centerY - kbH * 0.5;
 
-    const localMouse = getLocalMouse(centerX, centerY);
+    const kbScale = getKbScale();
+    const localMouse = getLocalMouse(centerX, centerY, kbScale);
 
     ctx.save();
     ctx.translate(centerX, centerY);
     ctx.rotate(KB_ANGLE);
-    ctx.scale(KB_SCALE, KB_SCALE);
+    ctx.scale(kbScale, kbScale);
     ctx.translate(-centerX, -centerY);
 
     // Underglow
