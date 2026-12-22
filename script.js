@@ -14,38 +14,39 @@ chips.forEach((chip) => {
   });
 });
 
-const copyBtn = document.getElementById('copy-link');
-copyBtn.addEventListener('click', async () => {
+async function copyText(text, btn) {
+  if (!btn) return;
+  const prev = btn.textContent;
   try {
-    await navigator.clipboard.writeText(window.location.href);
-    const prev = copyBtn.textContent;
-    copyBtn.textContent = 'Скопировано';
-    setTimeout(() => { copyBtn.textContent = prev; }, 1500);
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const helper = document.createElement('textarea');
+      helper.value = text;
+      helper.setAttribute('readonly', '');
+      helper.style.position = 'fixed';
+      helper.style.opacity = '0';
+      document.body.appendChild(helper);
+      helper.select();
+      document.execCommand('copy');
+      document.body.removeChild(helper);
+    }
+    btn.textContent = 'Скопировано';
   } catch {
-    copyBtn.textContent = 'Не удалось скопировать';
+    btn.textContent = 'Не удалось скопировать';
   }
-});
+  setTimeout(() => {
+    btn.textContent = prev;
+  }, 1500);
+}
+
+const copyBtn = document.getElementById('copy-link');
+if (copyBtn) {
+  copyBtn.addEventListener('click', () => copyText(window.location.href, copyBtn));
+}
 
 const copyRefBtn = document.getElementById('copy-ref');
 const refInput = document.getElementById('ref-input');
-
 if (copyRefBtn && refInput) {
-  copyRefBtn.addEventListener('click', async () => {
-    const text = refInput.value.trim();
-    const prev = copyRefBtn.textContent;
-    try {
-      await navigator.clipboard.writeText(text);
-      copyRefBtn.textContent = 'Скопировано';
-      setTimeout(() => {
-        copyRefBtn.textContent = prev;
-      }, 1500);
-    } catch {
-      refInput.select();
-      document.execCommand('copy');
-      copyRefBtn.textContent = 'Скопировано';
-      setTimeout(() => {
-        copyRefBtn.textContent = prev;
-      }, 1500);
-    }
-  });
+  copyRefBtn.addEventListener('click', () => copyText(refInput.value.trim(), copyRefBtn));
 }
